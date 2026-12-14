@@ -280,6 +280,101 @@ impl ControlPlane {
         }
         increment_param_count(&env);
     }
+
+    /// Initialize the treasury module with an administrator.
+    pub fn init_treasury(env: Env, caller: Address, admin: Address) {
+        crate::non_reentrant!(&env);
+        require_admin(&env, &caller);
+        crate::treasury::init(&env, admin);
+    }
+
+    /// Queue a treasury outflow behind the mandatory 24-hour timelock.
+    pub fn schedule_outflow(env: Env, caller: Address, outflow_id: u64, amount: i128) -> u64 {
+        crate::treasury::schedule_outflow(&env, &caller, outflow_id, amount)
+    }
+
+    /// Execute a previously scheduled treasury outflow after its timelock expires.
+    pub fn execute_outflow(
+        env: Env,
+        caller: Address,
+        outflow_id: u64,
+    ) -> crate::treasury::TimelockedOutflow {
+        crate::treasury::execute_outflow(&env, &caller, outflow_id)
+    }
+
+    /// Query a scheduled or executed treasury outflow by ID.
+    pub fn get_outflow(env: Env, outflow_id: u64) -> Option<crate::treasury::TimelockedOutflow> {
+        crate::treasury::get_outflow(&env, outflow_id)
+    }
+
+    /// Record a treasury solvency snapshot.
+    pub fn record_snapshot(
+        env: Env,
+        caller: Address,
+        total_tvl: i128,
+        account_count: u32,
+        trigger: crate::types::TriggerKind,
+        context: Map<Symbol, soroban_sdk::Val>,
+    ) -> u64 {
+        crate::treasury::record_snapshot(&env, &caller, total_tvl, account_count, trigger, context)
+    }
+
+    /// Return the latest recorded treasury snapshot, if any.
+    pub fn get_latest_snapshot(env: Env) -> Option<crate::types::TreasurySnapshot> {
+        crate::treasury::get_latest_snapshot(&env)
+    }
+
+    /// Execute a burn-safe transfer check and emit a burn audit event.
+    pub fn burn_to(env: Env, caller: Address, to: Address, amount: i128) {
+        crate::non_reentrant!(&env);
+        require_admin(&env, &caller);
+        crate::burn::burn_to(&env, &to, amount);
+    }
+
+    /// Initialize the emergency recovery multi-sig admin set and threshold.
+    pub fn init_recovery(
+        env: Env,
+        caller: Address,
+        admins: soroban_sdk::Vec<Address>,
+        threshold: u32,
+    ) {
+        crate::non_reentrant!(&env);
+        require_admin(&env, &caller);
+        crate::emergency_recovery::init(&env, admins, threshold);
+    }
+
+    /// Request an emergency fund recovery transfer.
+    pub fn request_recovery(
+        env: Env,
+        requester: Address,
+        token: Address,
+        dest: Address,
+        amount: i128,
+    ) {
+        crate::emergency_recovery::request(&env, &requester, &token, &dest, amount);
+    }
+
+    /// Approve a pending emergency fund recovery request.
+    pub fn approve_recovery(env: Env, admin: Address) {
+        crate::emergency_recovery::approve(&env, &admin);
+    }
+
+    /// Return the list of admins who have approved the current recovery request.
+    pub fn pending_recovery_approvals(env: Env) -> soroban_sdk::Vec<Address> {
+        crate::emergency_recovery::pending_approvals(&env)
+    }
+
+    /// Upgrade the contract WASM after multi-sig governance approval.
+    pub fn governed_upgrade(
+        env: Env,
+        caller: Address,
+        proposal_id: u64,
+        new_wasm_hash: BytesN<32>,
+    ) {
+        crate::non_reentrant!(&env);
+        require_admin(&env, &caller);
+        crate::upgrade::upgrade(&env, proposal_id, new_wasm_hash);
+    }
 }
 
 fn require_admin(env: &Env, caller: &Address) {
